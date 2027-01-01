@@ -835,6 +835,7 @@ ENV_ANN_ITERATIVE_SCAN = "HINDSIGHT_API_ANN_ITERATIVE_SCAN"
 ENV_ANN_MAX_SCAN_TUPLES = "HINDSIGHT_API_ANN_MAX_SCAN_TUPLES"
 ENV_TEXT_SEARCH_EXTENSION = "HINDSIGHT_API_TEXT_SEARCH_EXTENSION"
 ENV_TEXT_SEARCH_EXTENSION_NATIVE_LANGUAGE = "HINDSIGHT_API_TEXT_SEARCH_EXTENSION_NATIVE_LANGUAGE"
+ENV_TEXT_SEARCH_EXTENSION_NATIVE_CJK_SEGMENTER = "HINDSIGHT_API_TEXT_SEARCH_EXTENSION_NATIVE_CJK_SEGMENTER"
 ENV_TEXT_SEARCH_EXTENSION_PG_SEARCH_TOKENIZER = "HINDSIGHT_API_TEXT_SEARCH_EXTENSION_PG_SEARCH_TOKENIZER"
 ENV_TEXT_SEARCH_EXTENSION_PG_SEARCH_FUNCTION_SCHEMA = "HINDSIGHT_API_TEXT_SEARCH_EXTENSION_PG_SEARCH_FUNCTION_SCHEMA"
 ENV_LLM_OUTPUT_LANGUAGE = "HINDSIGHT_API_LLM_OUTPUT_LANGUAGE"
@@ -1951,6 +1952,13 @@ DEFAULT_TEXT_SEARCH_EXTENSION = "native"
 # tokenizers (vchord: llmlingua2, pg_textsearch: hardcoded english,
 # pgroonga: TokenBigram polyglot, pg_search: per-field Tantivy tokenizer).
 DEFAULT_TEXT_SEARCH_EXTENSION_NATIVE_LANGUAGE = "english"
+# How the native backend tokenizes CJK on the query side: "chars" keeps the
+# per-character lexemes the write path produces; "jieba-rapid" segments the
+# query into words (phrases) with the optional jieba-rapid package and falls
+# back to "chars" when it is not installed. Only the query side changes: the
+# per-character index still matches a phrase.
+VALID_TEXT_SEARCH_EXTENSION_NATIVE_CJK_SEGMENTERS = ("chars", "jieba-rapid")
+DEFAULT_TEXT_SEARCH_EXTENSION_NATIVE_CJK_SEGMENTER = "chars"
 DEFAULT_TEXT_SEARCH_EXTENSION_PG_SEARCH_TOKENIZER = ""
 DEFAULT_TEXT_SEARCH_EXTENSION_PG_SEARCH_FUNCTION_SCHEMA = "paradedb"
 
@@ -4587,6 +4595,8 @@ class HindsightConfig:
     # members tried, in order, when a member fails. Credential field (members
     # embed api_keys/base_urls).
     reranker_members: list[RerankerMemberConfig] = field(default_factory=list)
+    # CJK query segmenter for the native backend: "chars" (default) or "jieba-rapid"
+    text_search_extension_native_cjk_segmenter: str = DEFAULT_TEXT_SEARCH_EXTENSION_NATIVE_CJK_SEGMENTER
     bm25_max_query_terms: int = DEFAULT_BM25_MAX_QUERY_TERMS
     bm25_selective_terms: bool = DEFAULT_BM25_SELECTIVE_TERMS
     text_search_extension_native_max_term_doc_freq: float = DEFAULT_TEXT_SEARCH_EXTENSION_NATIVE_MAX_TERM_DOC_FREQ
@@ -5135,6 +5145,13 @@ class HindsightConfig:
                 f"'french', 'simple', 'zhparser'."
             )
 
+        if self.text_search_extension_native_cjk_segmenter not in VALID_TEXT_SEARCH_EXTENSION_NATIVE_CJK_SEGMENTERS:
+            raise ValueError(
+                f"Invalid text_search_extension_native_cjk_segmenter: "
+                f"{self.text_search_extension_native_cjk_segmenter!r}. "
+                f"Must be one of: {', '.join(VALID_TEXT_SEARCH_EXTENSION_NATIVE_CJK_SEGMENTERS)}"
+            )
+
         # Validate text_search_extension_pg_search_function_schema as a PG identifier.
         # Embedded directly into raw SQL via <schema>.score(...) etc., so we
         # reject anything that isn't a plain identifier to prevent injection.
@@ -5384,6 +5401,10 @@ class HindsightConfig:
             text_search_extension_native_language=os.getenv(
                 ENV_TEXT_SEARCH_EXTENSION_NATIVE_LANGUAGE,
                 DEFAULT_TEXT_SEARCH_EXTENSION_NATIVE_LANGUAGE,
+            ).lower(),
+            text_search_extension_native_cjk_segmenter=os.getenv(
+                ENV_TEXT_SEARCH_EXTENSION_NATIVE_CJK_SEGMENTER,
+                DEFAULT_TEXT_SEARCH_EXTENSION_NATIVE_CJK_SEGMENTER,
             ).lower(),
             text_search_extension_pg_search_tokenizer=os.getenv(
                 ENV_TEXT_SEARCH_EXTENSION_PG_SEARCH_TOKENIZER,

@@ -94,7 +94,7 @@ async def retrieve_semantic_bm25_combined_sql(
     # No tokens means no BM25 arm, which is exactly what a bank with text search switched
     # off wants — so the flag is applied here rather than at a second gate. Tokenizing
     # feeds nothing else, so skipping it is a real saving, not just tidiness.
-    tokens = tokenize_query(query_text) if enable_text_search else []
+    tokens = tokenize_query(query_text, config) if enable_text_search else []
 
     # Per-request retrieval-level score floors (recall min_scores.semantic / .keyword)
     # override the global config defaults for this query, pruning weak matches in

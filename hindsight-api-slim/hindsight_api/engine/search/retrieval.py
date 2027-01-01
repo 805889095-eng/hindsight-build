@@ -25,7 +25,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-def tokenize_query(query_text: str) -> list[str]:
+def tokenize_query(query_text: str, config=None) -> list[str]:
     """Normalize query text and split into BM25 tokens.
 
     Strips punctuation, lowercases, and splits on whitespace.
@@ -37,7 +37,21 @@ def tokenize_query(query_text: str) -> list[str]:
     PG parser split them the same way the write path does (see
     ``pg_search_vector_expr``). Without this the keyword arm returns nothing for
     any Chinese memory.
+
+    With ``text_search_extension_native_cjk_segmenter=jieba-rapid`` the query is
+    segmented into words and multi-character CJK words become tsquery phrases
+    (``\u9274 <-> \u9ec4 <-> \u5e08``), which still match the per-character index
+    but only where the characters are adjacent. Falls back to the character
+    tokens when the optional jieba-rapid package is not installed.
     """
+    if config is not None:
+        from .cjk_segment import bm25_tokens
+
+        return bm25_tokens(query_text, config, lambda text: _char_tokens(text))
+    return _char_tokens(query_text)
+
+
+def _char_tokens(query_text: str) -> list[str]:
     return re.sub(r"[^\w\s]", " ", cjk_spaced(query_text).lower()).split()
 
 
@@ -54,7 +68,7 @@ def cjk_spaced(text: str) -> str:
     regexp_replace('老大的职业是鉴黄师','([一-鿿])','\\1 ','g'))`` yields
     ``'业':5 '大':2 '师':9 '是':6 '的':3 '老':1 '职':4 '鉴':7 '黄':8``.
     """
-    return _CJK_CHAR.sub(r"\1 ", text)
+    return _CJK_CHAR.sub(r" \1 ", text)
 
 
 

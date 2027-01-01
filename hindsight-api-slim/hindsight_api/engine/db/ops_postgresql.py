@@ -104,13 +104,14 @@ def pg_search_vector_expr(
     if config.text_search_extension == "native" and native_inline:
         # CJK text has no word delimiters, so PG's parser keeps a whole Chinese
         # sentence as one lexeme and keyword search returns nothing for it.
-        # Inserting a space after every CJK char makes the parser emit one
-        # lexeme per character, which the query side mirrors via
-        # ``cjk_spaced`` in engine/search/retrieval.py. Measured: 3117 rows
-        # re-index in ~10s.
+        # Padding every CJK char with a space on BOTH sides makes the parser
+        # emit one lexeme per character (a trailing space alone left
+        # ``8090\u7aef`` glued together, so a phrase on \u7aef\u53e3 missed it).
+        # The query side mirrors this via ``cjk_spaced`` in
+        # engine/search/retrieval.py. Measured: 3117 rows re-index in ~10s.
         return (
             f"to_tsvector('{config.text_search_extension_native_language}'::regconfig, "
-            f"regexp_replace({combined}, '([\u4e00-\u9fff])', '\\1 ', 'g'))"
+            f"regexp_replace({combined}, '([\u4e00-\u9fff])', ' \\1 ', 'g'))"
         )
     return None
 

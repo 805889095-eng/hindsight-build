@@ -37,6 +37,11 @@ dependencies = [
     # vocabularies ship in the wheel so nothing is downloaded at runtime.
     # Contained to engine/token_encoding.py — see that module for the rationale.
     "toktok-rs>=0.5.0",
+    # CJK word segmentation for the native tsvector keyword arm
+    # (HINDSIGHT_API_TEXT_SEARCH_EXTENSION_NATIVE_CJK_SEGMENTER=jieba-rapid).
+    # Rust core, jieba-compatible word boundaries; off by default so the pin
+    # only has to hold its wheel for python>=3.8 abi3.
+    "jieba-rapid==0.0.8",
     "httpx>=0.27.0",
     "fastmcp>=3.2.0,<4", # >=3.2.0: SSRF/path traversal, OAuth confused deputy, command injection fixes. <4: 4.x (MCP SDK 2) is untested (#7181)
     "python-dateutil>=2.8.0",

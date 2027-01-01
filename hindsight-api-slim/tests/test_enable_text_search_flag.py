@@ -86,9 +86,9 @@ def harness(monkeypatch):
 
     real_tokenize = recall_mod.tokenize_query
 
-    def counting_tokenize(query_text: str) -> list[str]:
+    def counting_tokenize(query_text: str, config=None) -> list[str]:
         tokenized.append(query_text)
-        return real_tokenize(query_text)
+        return real_tokenize(query_text, config)
 
     async def fake_select_selective(conn_, tokens, **kwargs):
         selective_lookups.append(True)
